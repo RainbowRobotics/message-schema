@@ -198,8 +198,8 @@ table ResponseSetDetectMode {
                                 출발 노드 근처(±0.3 m, 30°)에서 호출. "charge" 는 무시
         - result        :       accept | reject
         - message       :       reject 사유 코드 (예: UNKNOWN_METHOD, UNKNOWN_OBJECT_TYPE, NO_SHAPE_NODE_HERE, NOT_AT_START,
-                                LOC_NOT_GOOD, DRIVE_ACTIVE)
-    note        :       형상 도킹 운영 경로는 move/goal — SHAPE_MARKER 노드에 도착하면 자동 시작 (slamnav_move.fbs).
+                                LOC_NOT_GOOD, DRIVE_ACTIVE, CHARGE_DOCK_ACTIVE, CHARGE_DOCKED, BAD_CONTEXT, MISSING_SHAPE)
+    note        :       형상 도킹은 이 명령으로만 시작한다. move/goal 로 SHAPE_MARKER 노드에 도착해도 자동 시작하지 않는다 (일반 도착).
                         결과는 resultDock (method "object", object_type "shape")
 */
 table RequestDock {
