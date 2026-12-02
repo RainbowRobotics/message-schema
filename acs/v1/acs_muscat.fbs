@@ -106,6 +106,39 @@ table ResponseAMRMoveCandidate {
     robot_serial: string;
     goals: [CandidateGoal];
 }
+
+
+/*
+    category    : RPC
+    response    : Delayed One-shot
+    topic       : muscat/{robot_serial}/ACSCommand
+    usage       : Muscat 하위단에서 발생하지만 ACS로 전달해서 실행되는 모든 커맨드류
+    field       :
+        - command: ACS로 전송될 커맨드
+            - "startProgram" : 프로그램 시작
+                - params: [ACSVariable]
+                    - "program" : "ICUDeliveryReturn"
+            - "moveLocation" : 특정 위치 이동
+                - params: location과 nodeId 중 하나만 씀 (location이 우선)
+                    - "location" : "Inside", "Charging", "Ready"
+                    - "nodeId" : "node_1" 
+*/
+table RequestMuscatCommand {
+    command: string;
+    params: [ACSVariable];
+}
+table ResponseMuscatCommand {
+    command: string;
+    params: [ACSVariable];
+    success: bool;
+    message: string;
+}
+
+
+
+
+
+
 /*
     category    : PUB
     response    : -

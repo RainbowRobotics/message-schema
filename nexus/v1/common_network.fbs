@@ -40,6 +40,7 @@ table Wifi {
         - netmask      :       서브넷 마스크
         - gateway      :       기본 게이트웨이
         - signal       :       무선 신호 세기 (값이 없으면 0)
+        - state        :       장치 상태 (connected, disconnected, unavailable 등 nmcli DEVICE STATE)
 */
 table Network {
     device: string;
@@ -50,6 +51,7 @@ table Network {
     netmask: string;
     gateway: string;
     signal: int;
+    state: string;
 }
 
 /*
