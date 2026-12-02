@@ -525,7 +525,7 @@ table ResponseSetCrossing {
             - fail          :       동작 실패.
             - start         :       동작 시작.
             - cancel        :       동작 중, 새로운 명령에 의해 기존 동작 취소.
-        - 대상 도킹 전용 (세션 종료 시 1회, move/goal 자동 시작 세션은 id "")
+        - 대상 도킹 전용 (세션 종료 시 1회, control/dock 밖(Qt 등)에서 시작한 세션은 id "")
             - reason        :       fail·cancel 사유 "CODE:detail" (예: NO_DETECTION:DETECT 시간 초과, CANCELLED:halt)
             - err_x         :       최종 추정 오차, 접근축 [m] (음수 = 덜 들어감)
             - err_y         :       최종 추정 오차, 횡 [m]
