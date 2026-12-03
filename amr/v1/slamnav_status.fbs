@@ -496,14 +496,16 @@ table ResponseGetInfoCategory {
     field       :
         - infos     : InfoParam 항목 리스트
     note        : 다른 프로그램이 읽는 항목 (이름은 InfoParam.name.en 기준, 값은 모두 string)
-        - category_id "docking" / group_id "오브젝트 도킹" : control/dock method "object" 대상 도킹 상태.
-                      충전 도킹과 별개. status 에 두지 않는다 (#326 — status 필드 추가는 타 프로그램 호환성 문제)
-            - Object type           : 대상 종류 = object_type ( "shape" / 이후 "cart" ). 없으면 "-"          ( TAG )
-            - State                 : "OFF" / "RUNNING" / "DOCKED" / "FAILED"                               ( TAG )
-            - Session node          : 세션 노드 id. 없으면 "-"                                                ( STRING )
-            - Fail/cancel reason    : 마지막 실패·취소 사유 "CODE:detail" (resultDock reason 과 같음). 없으면 "-" ( TAG )
-            - Gap                   : 현재 간격 "<mm> mm" = 로봇 끝단 ↔ 대상 근접면. 모르면 "-"               ( STRING )
-            - Goal gap              : 목표 간격 "<mm> mm" = 노드 x_off 의 크기 (x_off -0.05 → "50.0 mm"). 노드 없으면 "-" ( STRING )
+        - category_id "docking" / group_id "연동" : 도킹 인터페이스 상태 (명령은 slamnav_docking.fbs 의 docking/{dock,undock,stop}).
+                      충전·형상·마커·카트 공통. 값이 바뀌면 즉시 + 주기 발행. status 에 두지 않는다 (타 프로그램 호환성)
+            - State                 : "undocked" / "docking" / "docked" / "undocking" / "unknown"              ( TAG )
+                                      unknown = 정박 여부를 판단 못 함 (재기동 직후 등)
+            - Type                  : "charge" / "shape" / "marker" / "cart". undocked·unknown 이면 ""         ( TAG )
+            - Task id               : 마지막(진행 중) 작업 id = 요청 id, 로봇이 스스로 시작한 작업은 "auto-N", 없으면 "" ( STRING )
+            - Result                : "" / "start" / "success" / "fail" / "cancel"                            ( TAG )
+            - Reason                : 실패 원인 "not_found" / "align" / "blocked" / "safety" / "sensor",
+                                      자동 작업 종류 "internal" / "safety_undock" / "ui", 없으면 ""            ( STRING )
+        - category_id "docking_debug" : 도킹 진단용 (DockControl·형상 도킹 내부 값). 표시 전용 — 이름·값은 예고 없이 바뀔 수 있다
 */
 table InfoStatus {
     infos: [InfoParam];
