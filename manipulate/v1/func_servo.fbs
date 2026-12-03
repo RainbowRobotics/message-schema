@@ -94,6 +94,16 @@ table Request_Set_JointJamOver{
     // Jam Err Count(0.1s) [입력란]
 }
 
+// "set_joint_blind_error"
+table Request_Set_JointBlindError {
+  board_no:           int;
+    // 0~6, -1을 넣으면 전체 관절
+  blind_big_error:    int;
+  blind_inp_error:    int;
+    // 0 : blind 모드 끄기 = Big/Input Error 켜짐
+    // 1 : blind 모드 켜기 = Big/Input Error 꺼짐
+}
+
 // "pop_joint_infos"
 table Request_Pop_JointInfos {
   board_no:           int;
