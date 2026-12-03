@@ -1,5 +1,5 @@
 // 도킹 명령: docking/{dock,undock,stop}. 도킹 시작 / 해제 / 중지.
-// dock·undock 요청 = {id, context:{type, y_off, dir, markers, rev_dist}}. 도킹 종류는 context.type 에 싣는다.
+// dock·undock 요청 = {id, context:[{key, value, type}]}. 도킹 종류는 context 의 key "type" 에 싣는다.
 // 소비 경로: SI → SLAMNAV
 
 namespace SLAMNAV;
@@ -13,21 +13,24 @@ namespace SLAMNAV;
 
 /*
     category    :       Data Structure
-    usage       :       도킹 명령 파라미터. 안 준 값은 지도·config 값을 쓴다
+    usage       :       도킹 명령 파라미터 1개 (acs Param 과 같은 형태). 안 준 key 는 지도·config 값을 쓴다
     field
-        - type          :       도킹 종류 charge | shape | marker | cart. dock 은 필수. undock 은 불필요 — 넣으면 쓰고, 없으면 로봇이 판단 (정박 래치 → FW 충전 → 마지막 기억 → 형상 근접)
-        - y_off         :       도킹 횡 오프셋 [m]. nan = 안 줌 (지도·config 값 사용)
-        - dir           :       도킹 진입 방향. "" = 안 줌
-        - markers       :       사용할 마커 id 목록. 빈 배열 = 안 줌
-        - rev_dist      :       undock 후퇴 거리 [m] (JSON revDist). nan = 안 줌 (distance 또는 config). dock 에서는 무시
-    undock 에서는 type·rev_dist 만 쓰고 y_off·dir·markers 는 무시한다.
-    최상위 type(deprecated) 과 context.type 이 둘 다 있고 다르면 reject BAD_CONTEXT:type.
+        - key           :       파라미터 이름 (아래 표)
+        - value         :       값 (항상 문자열)
+        - type          :       "string" | "number" | "boolean" | "json". "" = "string" (acs Param 과 같음). 숫자 key 는 "number"·"string" 모두 받음
+    key
+        - type          :       string. 도킹 종류 charge | shape | marker | cart. dock 은 필수, undock 은 불필요
+                                (없으면 로봇이 판단: 정박 래치 → FW 충전 → 마지막 기억 → 형상 근접). 앞뒤 공백 제거·소문자
+        - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
+        - dir           :       string. 도킹 진입 방향 front | back (shape 만)
+        - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
+        - rev_dist      :       number. undock 후퇴 거리 [m], 0 = config, 0 ~ 10
+    모르는 key 는 무시 (log_warn). 같은 key 가 여럿이면 마지막 것. 값이 기대 type 으로 해석되지 않거나 범위 밖이면
+    reject BAD_CONTEXT:<key>. undock 은 type·rev_dist 만 쓰고 dock 은 rev_dist 를 쓰지 않는다 (형식 오류는 둘 다 거부).
 */
-table DockingContext {
-    y_off: double = nan;
-    dir: string;
-    markers: [string];
-    rev_dist: double = nan;
+table DockingParam {
+    key: string;
+    value: string;
     type: string;
 }
 
@@ -42,18 +45,16 @@ table DockingContext {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/docking/dock
-    usage       :       도킹 시작. {id, context:{type, y_off, dir, markers}}
+    usage       :       도킹 시작. {id, context:[{key:"type", value:"charge"}, ...]}
     field
         - id            :       요청 id
-        - type          :       [deprecated → context.type] 도킹 종류. context.type 이 있으면 그것을 쓴다
-        - context       :       도킹 파라미터 (DockingContext). type 필수, 나머지는 없으면 지도·config 값
+        - context       :       도킹 파라미터 (DockingParam 배열). key type 필수, 나머지는 없으면 지도·config 값
         - result        :       accept | reject
         - message       :       reject 사유 코드
 */
 table RequestDockingDock {
     id: string;
-    type: string;
-    context: DockingContext;
+    context: [DockingParam];
 }
 table ResponseDockingDock {
     result: string;
@@ -65,20 +66,16 @@ table ResponseDockingDock {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/docking/undock
-    usage       :       도킹 해제. {id, context:{rev_dist}} — type 불필요
+    usage       :       도킹 해제. {id, context:[{key:"rev_dist", value:"0.3", type:"number"}]} — type 불필요, [] 가능
     field
         - id            :       요청 id
-        - type          :       [deprecated → context.type] 도킹 종류. undock 은 type 불필요 (넣으면 쓴다). context.type 이 있으면 그것을 쓴다
-        - distance      :       [deprecated → context.rev_dist] 후퇴 거리 [m]. 0 = config 값. context.rev_dist 가 있으면 무시
-        - context       :       선택 파라미터 (DockingContext). rev_dist (와 넣은 경우 type) 만 쓴다
+        - context       :       선택 파라미터 (DockingParam 배열). rev_dist 와 (넣은 경우) type 만 쓴다
         - result        :       accept | reject
         - message       :       reject 사유 코드
 */
 table RequestDockingUndock {
     id: string;
-    type: string;
-    distance: double;
-    context: DockingContext;
+    context: [DockingParam];
 }
 table ResponseDockingUndock {
     result: string;
