@@ -15,7 +15,7 @@ namespace SLAMNAV;
     category    :       Data Structure
     usage       :       도킹 명령 파라미터. 안 준 값은 지도·config 값을 쓴다
     field
-        - type          :       도킹 종류 charge | shape | marker | cart. dock 은 필수, undock 은 선택 (없으면 래치된 type)
+        - type          :       도킹 종류 charge | shape | marker | cart. dock 은 필수. undock 은 불필요 — 넣으면 쓰고, 없으면 로봇이 판단 (정박 래치 → FW 충전 → 마지막 기억 → 형상 근접)
         - y_off         :       도킹 횡 오프셋 [m]. nan = 안 줌 (지도·config 값 사용)
         - dir           :       도킹 진입 방향. "" = 안 줌
         - markers       :       사용할 마커 id 목록. 빈 배열 = 안 줌
@@ -65,12 +65,12 @@ table ResponseDockingDock {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/docking/undock
-    usage       :       도킹 해제. {id, context:{type, rev_dist}}
+    usage       :       도킹 해제. {id, context:{rev_dist}} — type 불필요
     field
         - id            :       요청 id
-        - type          :       [deprecated → context.type] 도킹 종류 (선택). context.type 이 있으면 그것을 쓴다
+        - type          :       [deprecated → context.type] 도킹 종류. undock 은 type 불필요 (넣으면 쓴다). context.type 이 있으면 그것을 쓴다
         - distance      :       [deprecated → context.rev_dist] 후퇴 거리 [m]. 0 = config 값. context.rev_dist 가 있으면 무시
-        - context       :       선택 파라미터 (DockingContext). type·rev_dist 만 쓴다
+        - context       :       선택 파라미터 (DockingContext). rev_dist (와 넣은 경우 type) 만 쓴다
         - result        :       accept | reject
         - message       :       reject 사유 코드
 */
