@@ -1039,6 +1039,50 @@ table Request_Gripper_Action {
                 // 입력란
 
 }
+
+table ST_RTU_read_candidate{
+    id: int;
+    fc: int; //function code
+    dlc: int; //data length
+    addr: int; //start address
+}
+table ST_RTU_return_data{
+    id: int;
+    addr: int;
+    data: int;
+    time_stamp: int;// elapsed time since the data was received [ms] (-1: not received yet)
+}
+
+// "call_flange_rtu_init"
+table Request_FlangeRTU_Init {
+    power : int;
+        // 0, 12, 24 v 중 하나의
+    baudrate: int;
+        // 통신속도
+    parity: int;
+        // 0 = none, 1 = odd, 2 = even
+    freqoption: int;
+        //                -1: default
+        //                 0: 25Hz
+        //                 1: 50Hz   
+        //                 2: 75Hz
+        //                 3: 125Hz
+        //                 4: 200Hz
+    read_candidate: [ST_RTU_read_candidate];    
+}
+// "call_flange_rtu_write"
+table Request_FlangeRTU_Write {
+    id: int;
+    fc: int;//6 or 16
+    addr: int;
+    data: [int];
+}
+// "call_flange_rtu_getdata"
+table Request_FlangeRTU_GetData {
+}
+table Response_FlangeRTU_GetData {
+    received_data : [ST_RTU_return_data];
+}
 //---------------------------------------------------------------
 // Timer
 //---------------------------------------------------------------
