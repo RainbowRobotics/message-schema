@@ -1,0 +1,99 @@
+// 도킹 명령: docking/{dock,undock,stop}. 도킹 시작 / 해제 / 중지.
+// 소비 경로: SI → SLAMNAV
+
+namespace SLAMNAV;
+
+
+// -------------------------------------------------
+// -----------                              --------
+// -----------       Data Structure         --------
+// -----------                              --------
+// -------------------------------------------------
+
+/*
+    category    :       Data Structure
+    usage       :       도킹 명령에 얹는 선택 파라미터. 안 준 값은 지도·config 값을 쓴다
+    field
+        - y_off         :       도킹 횡 오프셋 [m]. nan = 안 줌 (지도·config 값 사용)
+        - dir           :       도킹 진입 방향. "" = 안 줌
+        - markers       :       사용할 마커 id 목록. 빈 배열 = 안 줌
+        - rev_dist      :       undock 후퇴 거리 [m] (JSON revDist). nan = 안 줌 (distance 또는 config). dock 에서는 무시
+    undock 에서는 rev_dist 만 쓰고 y_off·dir·markers 는 무시한다.
+*/
+table DockingContext {
+    y_off: double = nan;
+    dir: string;
+    markers: [string];
+    rev_dist: double = nan;
+}
+
+
+// -------------------------------------------------
+// -----------                              --------
+// -----------            RPC               --------
+// -----------                              --------
+// -------------------------------------------------
+
+/*
+    category    :       RPC
+    response    :       Callback
+    topic       :       {robotType}/docking/dock
+    usage       :       도킹 시작
+    field
+        - id            :       요청 id
+        - type          :       도킹 종류
+        - context       :       선택 파라미터 (DockingContext). 없으면 지도·config 값
+        - result        :       accept | reject
+        - message       :       reject 사유 코드
+*/
+table RequestDockingDock {
+    id: string;
+    type: string;
+    context: DockingContext;
+}
+table ResponseDockingDock {
+    result: string;
+    message: string;
+}
+
+
+/*
+    category    :       RPC
+    response    :       Callback
+    topic       :       {robotType}/docking/undock
+    usage       :       도킹 해제
+    field
+        - id            :       요청 id
+        - type          :       도킹 종류 (선택)
+        - distance      :       [deprecated → context.rev_dist] 후퇴 거리 [m]. 0 = config 값. context.rev_dist 가 있으면 무시
+        - context       :       선택 파라미터 (DockingContext). rev_dist 만 쓴다
+        - result        :       accept | reject
+        - message       :       reject 사유 코드
+*/
+table RequestDockingUndock {
+    id: string;
+    type: string;
+    distance: double;
+    context: DockingContext;
+}
+table ResponseDockingUndock {
+    result: string;
+    message: string;
+}
+
+
+/*
+    category    :       RPC
+    response    :       Callback
+    topic       :       {robotType}/docking/stop
+    usage       :       도킹 / 해제 중지
+    field
+        - result        :       accept | reject
+        - message       :       reject 사유 코드
+*/
+table RequestDockingStop {
+}
+table ResponseDockingStop {
+    result: string;
+    message: string;
+}
