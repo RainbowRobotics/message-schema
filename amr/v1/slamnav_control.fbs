@@ -15,13 +15,6 @@ namespace SLAMNAV;
         - key           :       파라미터 이름 (아래 표)
         - value         :       값 (항상 문자열)
         - type          :       "string" | "number" | "boolean" | "json". "" = "string" (acs Param 과 같음). 숫자 key 는 "number"·"string" 모두 받음
-    key
-        - type          :       string. 도킹 종류 charge | shape | marker | cart. dock 은 필수, undock 은 불필요
-                                (없으면 로봇이 판단: 정박 래치 → FW 충전 → 마지막 기억 → 형상 근접). 앞뒤 공백 제거·소문자
-        - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
-        - dir           :       string. 도킹 진입 방향 front | back (shape 만)
-        - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
-        - rev_dist      :       number. undock 후퇴 거리 [m], 0 = config, 0 ~ 10
     모르는 key 는 무시 (log_warn). 같은 key 가 여럿이면 마지막 것. 값이 기대 type 으로 해석되지 않거나 범위 밖이면
     reject BAD_CONTEXT:<key>. undock 은 type·rev_dist 만 쓰고 dock 은 rev_dist 를 쓰지 않는다 (형식 오류는 둘 다 거부).
 */
@@ -223,10 +216,9 @@ table ResponseSetDetectMode {
         - context       :       도킹 파라미터 (DockingParam 배열). key type 필수, 나머지는 없으면 지도·config 값
             - type      :       도킹 타입
                 "charge" / "shape" / "marker" / "cart" (없으면 "charge")
-            - 
-        - result        :       accept | reject
-        - message       :       reject 사유 코드 (예: UNKNOWN_METHOD, UNKNOWN_OBJECT_TYPE, NO_SHAPE_NODE_HERE, NOT_AT_START,
-                                LOC_NOT_GOOD, DRIVE_ACTIVE)
+            - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
+            - dir           :       string. 도킹 진입 방향 front | back (shape 만)
+            - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
 */
 table RequestDock {
     id: string;
