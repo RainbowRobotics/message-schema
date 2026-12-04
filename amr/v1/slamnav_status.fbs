@@ -490,8 +490,6 @@ table robotParam {
 }   
 
 
-
-
 /*
     category    : RPC
     usage       : info 카테고리/그룹 목록 요청 (인자 없음 — 전체 카테고리 조회)
