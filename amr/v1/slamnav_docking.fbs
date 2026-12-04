@@ -24,9 +24,10 @@ namespace SLAMNAV;
         - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
         - dir           :       string. 도킹 진입 방향 front | back (shape 만)
         - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
-        - rev_dist      :       number. undock 후퇴 거리 [m], 0 = config, 0 ~ 10
+        - distance      :       number. undock 후퇴 거리 [m], 0 ~ 10. 없거나 0 이면 type 의 config 후퇴 거리
+                                (charge DOCKING_UNDOCK_OFFSET · shape SHAPE_DOCK_UNDOCK_OFFSET · marker MARKER_UNDOCK_OFFSET)
     모르는 key 는 무시 (log_warn). 같은 key 가 여럿이면 마지막 것. 값이 기대 type 으로 해석되지 않거나 범위 밖이면
-    reject BAD_CONTEXT:<key>. undock 은 type·rev_dist 만 쓰고 dock 은 rev_dist 를 쓰지 않는다 (형식 오류는 둘 다 거부).
+    reject BAD_CONTEXT:<key>. undock 은 type·distance 만 쓰고 dock 은 distance 를 쓰지 않는다 (형식 오류는 둘 다 거부).
 */
 table DockingParam {
     key: string;
@@ -66,10 +67,10 @@ table ResponseDockingDock {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/docking/undock
-    usage       :       도킹 해제. {id, context:[{key:"rev_dist", value:"0.3", type:"number"}]} — type 불필요, [] 가능
+    usage       :       도킹 해제. {id, context:[{key:"distance", value:"0.3", type:"number"}]} — type 불필요, [] 가능
     field
         - id            :       요청 id
-        - context       :       선택 파라미터 (DockingParam 배열). rev_dist 와 (넣은 경우) type 만 쓴다
+        - context       :       선택 파라미터 (DockingParam 배열). distance 와 (넣은 경우) type 만 쓴다
         - result        :       accept | reject
         - message       :       reject 사유 코드
 */
