@@ -482,12 +482,12 @@ table InfoParam {
         - type          : info 표기방법. 자세한것은 InfoParamTypeEnum 설명 참고
 
 */
-table InfoParam {
+table robotParam {
     name: MultilingualStruct;
     value: string;
     description: MultilingualStruct;
     type: InfoParamTypeEnum;
-}
+}   
 
 
 
