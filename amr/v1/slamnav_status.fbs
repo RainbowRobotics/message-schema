@@ -468,6 +468,30 @@ table InfoParam {
     type: InfoParamTypeEnum;
 }
 
+
+
+/*
+    category    : PUB
+    usage       : robotStatus (로봇 상태 정보 표시)
+                  SLAMNAV2에서 자체적으로 추가/삭제 가능한 구조
+    topic       : {robotType}/robotStatus
+    field       :
+        - name          : info의 이름명(다국어)
+        - value         : info의 값(다국어). string형식이며 number나 boolean의 경우에도 toString()하여 입력할 것
+        - description   : (선택) info의 설명(다국어)
+        - type          : info 표기방법. 자세한것은 InfoParamTypeEnum 설명 참고
+
+*/
+table InfoParam {
+    name: MultilingualStruct;
+    value: string;
+    description: MultilingualStruct;
+    type: InfoParamTypeEnum;
+}
+
+
+
+
 /*
     category    : RPC
     usage       : info 카테고리/그룹 목록 요청 (인자 없음 — 전체 카테고리 조회)
@@ -512,33 +536,18 @@ table InfoStatus {
 }
 
 
-
-/*
-    category    : RPC
-    usage       : info 카테고리/그룹 목록 요청 (인자 없음 — 전체 카테고리 조회)
-    topic       : {robotType}/robotStatus/category
-*/
-table RequestGetRobotStatusCategory {
-}
-
-/*
-    category    : RPC
-    usage       : info 카테고리/그룹 목록 응답 봉투 (대분류/중분류)
-    topic       : {robotType}/robotStatus/category
-    field       :
-        - categories    : InfoCategory 리스트
-*/
-table ResponseGetRobotStatusCategory {
-    categories: [InfoCategory];
-}
-
 /*
     category    : PUB
     usage       : 기존 infoStatus의 내용을 바탕으로 로봇 상태 정보를 발행 (10Hz)
     topic       : {robotType}/robotStatus
     field       :
-        
+        - dock.state    : "undocked" / "docking" / "docked" / "undocking" / "unknown"
+        - dock.type     : "charge" / "shape" / "marker" / "cart" (없으면 "charge")
+        - dock.task_id  : 마지막(진행 중) 작업 id
+        - dock.result   : "" / "start" / "success" / "fail" / "cancel"
+        - dock.reason   : 실패 원인 "not_found" / "align" / "blocked" / "safety" / "sensor"
+
 */
 table RobotStatus {
-    infos: [InfoParam];
+    infos: [RobotParam];
 }
