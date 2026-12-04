@@ -1,5 +1,12 @@
 namespace ACS;
 
+table ACSVariable {
+    name: string;
+    type: string;
+    value: string;
+}
+
+
 /*
     category    : RPC
     response    : Delayed One-shot
@@ -10,6 +17,7 @@ namespace ACS;
         - message: 가용성 확인 실패 시 메시지
 */
 table RequestCheckAMRAvailability {
+    params: [ACSVariable];
 }
 table ResponseCheckAMRAvailability {
     availability: bool;
@@ -50,12 +58,6 @@ table RequestGetAMRManualMode {
 table ResponseGetAMRManualMode {
     mode: bool;
     message: string;
-}
-
-table ACSVariable {
-    name: string;
-    type: string;
-    value: string;
 }
 
 /*
