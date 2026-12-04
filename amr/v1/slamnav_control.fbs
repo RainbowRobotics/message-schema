@@ -10,6 +10,31 @@ namespace SLAMNAV;
 
 /*
     category    :       Data Structure
+    usage       :       도킹 명령 파라미터 1개 (acs Param 과 같은 형태). 안 준 key 는 지도·config 값을 쓴다
+    field
+        - key           :       파라미터 이름 (아래 표)
+        - value         :       값 (항상 문자열)
+        - type          :       "string" | "number" | "boolean" | "json". "" = "string" (acs Param 과 같음). 숫자 key 는 "number"·"string" 모두 받음
+    key
+        - type          :       string. 도킹 종류 charge | shape | marker | cart. dock 은 필수, undock 은 불필요
+                                (없으면 로봇이 판단: 정박 래치 → FW 충전 → 마지막 기억 → 형상 근접). 앞뒤 공백 제거·소문자
+        - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
+        - dir           :       string. 도킹 진입 방향 front | back (shape 만)
+        - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
+        - rev_dist      :       number. undock 후퇴 거리 [m], 0 = config, 0 ~ 10
+    모르는 key 는 무시 (log_warn). 같은 key 가 여럿이면 마지막 것. 값이 기대 type 으로 해석되지 않거나 범위 밖이면
+    reject BAD_CONTEXT:<key>. undock 은 type·rev_dist 만 쓰고 dock 은 rev_dist 를 쓰지 않는다 (형식 오류는 둘 다 거부).
+*/
+table DockingParam {
+    key: string;
+    value: string;
+    type: string;
+}
+
+
+
+/*
+    category    :       Data Structure
     usage       :       safety Flag Structure
     field
         - name          :       emo, obstacle, bumper, interlock, operationStop,
@@ -192,10 +217,8 @@ table ResponseSetDetectMode {
     topic       :       {robotType}/control/dock
     usage       :       도킹 시작
     field
-        - method        :       도킹 방식. "" 또는 "charge" = 충전 도킹(기존), "object" = 대상 도킹 (object_type 으로 종류 지정)
-        - object_type   :       method "object" 의 대상 종류. "shape" = 형상 도킹(라이다로 대상 형상 검출, 비접촉 정지)
-        - node_id       :       대상 도킹 출발 노드 id (형상: features 에 SHAPE_MARKER). "" = 현재 위치의 노드 자동 선택.
-                                출발 노드 근처(±0.3 m, 30°)에서 호출. "charge" 는 무시
+        - id            :       요청 id
+        - context       :       도킹 파라미터 (DockingParam 배열). key type 필수, 나머지는 없으면 지도·config 값
         - result        :       accept | reject
         - message       :       reject 사유 코드 (예: UNKNOWN_METHOD, UNKNOWN_OBJECT_TYPE, NO_SHAPE_NODE_HERE, NOT_AT_START,
                                 LOC_NOT_GOOD, DRIVE_ACTIVE)
@@ -204,9 +227,7 @@ table ResponseSetDetectMode {
 */
 table RequestDock {
     id: string;
-    method: string;
-    object_type: string;
-    node_id: string;
+    context: [DockingParam];
 }
 table ResponseDock {
     id: string;
@@ -219,17 +240,16 @@ table ResponseDock {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/control/undock
-    usage       :       도킹 해제
+    usage       :       도킹 해제. {id, context:[{key:"rev_dist", value:"0.3", type:"number"}]} — type 불필요, [] 가능
     field
-        - method        :       "" = 현재 정박 상태로 자동 판단 (대상 도킹 정박·대상 앞이면 object, 아니면 charge),
-                                "charge" | "object" = 명시
-        - object_type   :       method "object" 의 대상 종류. "" = 정박 중인 대상, "shape" = 형상 도킹 해제
-                                (진입 반대 방향 후퇴, 거리 config SHAPE_DOCK_UNDOCK_OFFSET, 음수 = 로봇 전장. 도킹 상태가 없어도 수락)
+        - id            :       요청 id
+        - context       :       선택 파라미터 (DockingParam 배열). rev_dist 와 (넣은 경우) type 만 쓴다
+        - result        :       accept | reject
+        - message       :       reject 사유 코드
 */
 table RequestUndock {
     id: string;
-    method: string;
-    object_type: string;
+    context: [DockingParam];
 }
 table ResponseUndock {
     id: string;
@@ -244,14 +264,12 @@ table ResponseUndock {
     topic       :       {robotType}/control/dockStop
     usage       :       도킹 정지
     field
-        - method        :       "" = 진행 중인 도킹·후퇴 정지 (방식 무관), "charge" | "object" = 그 방식만
-        - object_type   :       method "object" 일 때 "" = 모든 대상, "shape" = 형상 도킹만.
-                                대상 도킹 취소 결과는 resultDock (method "object", result cancel)
+        - id            :       요청 id
+        - result        :       accept | reject
+        - message       :       reject 사유 코드
 */
 table RequestDockStop {
     id: string;
-    method: string;
-    object_type: string;
 }
 table ResponseDockStop {
     id: string;
