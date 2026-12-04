@@ -34,8 +34,49 @@ table Request_Safety_State_Idle {
 // -----------------------------------------------------
 // PFL
 // -----------------------------------------------------
+// 툴 꼭짓점 (충돌 위험 지점). 좌표/방향은 모두 "플랜지 좌표계" 기준 (TCP 설정과 무관)
+table ST_PFL_Tool_Point {
+    enable:         int;        // 0 : 미사용, 1 : 사용
+    pos:            Vec3f;      // 꼭짓점 위치 [mm] (플랜지 기준)
+    r_fillet:       float;      // 곡률반경 [mm] (현재는 면적 계산에 미반영, 추후 사용)
+    area:           float;      // 접촉 면적 [cm^2]. 0 이면 기본값 사용
+    dir:            Vec3f;      // 방향성 벡터 (플랜지 기준, 꼭짓점 바깥쪽)
+                                //  (0,0,0) 이면 방향 필터 미적용
+                                //  그 외 : 이 방향 쪽으로 움직일 때만 검사 (크기 무관, 내부에서 정규화)
+}
+
+table ST_PFL_Area_Setting {
+    area_no:        int;
+        // Area Number [드랍다운]
+            // 0: Area 0 ~ //7 :Area 7
+        //  * 해당 area 의 area_purpose 가 2(PFL Check Area)여야 실제 검사됨
+    body_region:    int;
+        // Body Area [드랍다운]
+            // 0  : N/A
+            // 1  : Skull / Forehead     7  : Pelvis
+            // 2  : Face                 8  : Upper Arm
+            // 3  : Neck                 9  : Lower Arm
+            // 4  : Back / Shoulder      10 : Hand
+            // 5  : Chest                11 : Thigh
+            // 6  : Abdomen              12 : Lower Leg
+    contact_type:   int;
+        // Contact Type [드랍다운]
+            // 0 : Transient
+            // 1 : Quasi-Static
+}
+
 // "call_pfl_monitor_start"
 table Request_PFL_Monitor_Start {
+    option: int;
+        // Operation Mode [드랍다운]
+            // 0 : Do Nothing
+            // 1 : Simple Monitoring
+
+    // 툴 설정 (최대 16개, 비어 있으면 TCP 1점으로 검사)
+    tool_points:    [ST_PFL_Tool_Point];
+
+    // 영역 설정
+    area_settings:  [ST_PFL_Area_Setting];
 }
 // "call_pfl_monitor_stop"
 table Request_PFL_Monitor_Stop {
