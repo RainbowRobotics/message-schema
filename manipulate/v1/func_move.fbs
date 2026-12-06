@@ -361,6 +361,9 @@ table Request_Servo_L {
     filter:         float;
 }
 // "call_servo_t"
+//   - 마지막 지령 후 time_out 이 지나면 위치 제어로 복귀
+//   - Halt 시 사용자 토크를 즉시 해제하고 위치 제어로 복귀 (Online T / Traj T 와 동일)
+//   - Online T / Traj T 실행 중에는 거부
 table Request_Servo_T {
     target:         [float];
     time_out:       float;
@@ -384,16 +387,294 @@ table Request_Online_L {
     timeout:        float;
     filter:         float;
 }
-// "call_timestamp_j"
-table Request_TimeStamp_J {
-    j_ang:          MoveInput_Target;
-    j_vel:          MoveInput_Target;
-    j_acc:          MoveInput_Target;
+// "call_online_t"
+// "pub_online_t" : 같은 요청을 publish 로 보내는 버전 (응답 없음, 검사는 동일, 거부 시 rb_program 로그에만 출력)
+// Servo T 의 토크 적용 경로를 그대로 쓰되, 지령 토크를 계단 대신 Ruckig 로 부드럽게 추종
+//   - 모션 idle 상태에서만 사용 가능 (Servo T 와 동일)
+//   - Traj T 실행 중이면 거부, Servo T 실행 중이면 그 지령값에서 이어서 시작
+//   - 마지막 지령 후 time_out 동안 새 지령이 없으면 위치 제어로 복귀 (그 동안 마지막 목표 토크 유지)
+//   - Halt 시 즉시 위치 제어로 복귀
+table Request_Online_T {
+    target:         [float];
+        // [Nm] 목표 사용자 토크, 관절 수와 같은 길이
+        // 각 축 |값| <= 모터 반복 최대 토크 (para_hwmax_torque_rept)
+    rate_max:       [float];
+        // [Nm/s] 목표까지 토크 변화율 상한 (양수, 관절 수와 같은 길이), 시스템 추가 제한 없음
+    rate_acc_max:   [float];
+        // [Nm/s^2] 토크 변화율의 변화율 상한 (양수, 관절 수와 같은 길이), 시스템 추가 제한 없음
+    time_out:       float;
+        // [sec] 0 ~ 10
+    option:         int;
+        // 토크 합성 방식 (Request_Servo_T 와 동일, 매 지령마다 갱신)
+        // 0 : Gravity + FF + User
+        // 1 : Gravity + User
+        // 2 : FF + User
+        // 3 : User
+}
 
+//---------------------------------------------------------------
+// Trajectory J (궤적 버퍼 재생, ROS FollowJointTrajectory 방식)
+//---------------------------------------------------------------
+// 궤적 점 하나 (관절 공간, 단위: sec, deg, deg/s, deg/s^2)
+// 배열 길이는 로봇 관절 수와 같아야 함
+table TrajPoint_J {
+    t:              float;
+        // time_from_start [sec] (궤적 시작 = 0 기준 상대 시각)
+        // 점들 사이에서 단조 증가, 간격 >= 제어 주기
+    j_ang:          [float];
+    j_vel:          [float];
+        // polynomial 0, 1 일 때 필요 / 2 일 때 비워도 됨
+    j_acc:          [float];
+        // polynomial 1 일 때 필요 / 0, 2 일 때 비워도 됨
+}
+
+// "call_traj_j"
+// "pub_traj_j" : 같은 요청을 publish 로 보내는 버전 (응답 없음)
+//   - 실행 조건 / 입력 / 궤적 검사는 call_traj_j 와 동일하게 수행, 거부 시 rb_program 로그에만 출력
+//   - 결과는 call_traj_j_state 또는 call_traj_j_combined(빈 points) 로 확인할 것
+// 응답 : Response_Functions (return_value = MSG 코드)
+// 배치 단위 all-or-nothing : 실패 시 해당 배치는 반영되지 않음
+table Request_Traj_J {
+    que_mode:       int;
+        // 0 : Upload  (새 궤적 시작, 모션 정지 상태에서만)
+        // 1 : Append  (실행 중, 마지막 점 뒤에 덧붙임)
+        // 2 : Replace (실행 중, replace_t 이후 구간 교체)
+    traj_id:        uint;
+        // Upload 시 지정, Append/Replace 는 같은 값이어야 함
+        // Upload 마다 다른 값(증가값) 사용 권장
     polynomial:     int;
-    timestamp:      float;
+        // Upload 때만 사용, 궤적 전체에 적용
+        // 0 : 3rd order (j_ang, j_vel)
+        // 1 : 5th order (j_ang, j_vel, j_acc)
+        // 2 : 1st order (j_ang)
+    start_delay:    float;
+        // [sec] Upload 때만 사용. 시작 전 현재 위치 유지 시간 (스트리밍 지연 버퍼)
+    replace_t:      float;
+        // [sec] Replace 때만 사용. 궤적 시각 기준, 현재 궤적 시각 + 0.05 이상
+    points:         [TrajPoint_J];
+        // 한 번에 보낼 수 있는 미소비 구간 최대 4096 개
+        // 버퍼의 마지막 점은 j_vel (5차는 j_acc 도) 을 0 으로 보낼 것
+            // 버퍼를 다 재생하면 마지막 점 위치에서 즉시 정지함 (감속 없음)
+            // 마지막 점 속도가 0 이 아니면 정지 순간 속도가 급변 → 충격 / 모터 에러 가능
+            // 스트리밍 중에는 다음 점이 도착하기 전에 버퍼가 비지 않도록 미리 보낼 것
     timeout:        float;
+        // [sec] 버퍼를 모두 재생한 뒤 이 시간 동안 새 점이 없으면 모션 종료
+        // 그 동안은 마지막 점 위치 유지, timeout 전에 Append 가 오면 이어서 재생
     filter:         float;
+}
+
+// "call_traj_j_state"
+// Replace 시각 계산, 버퍼 잔량 확인용
+table Request_Traj_J_State {
+}
+table Response_Traj_J_State {
+    traj_time:      float;
+        // [sec] 현재 궤적 시각 (시작 지연 중에는 음수, 버퍼 소진 시 정지)
+    remain_count:   int;
+        // RT 가 아직 소비하지 않은 구간 수
+        // 에러 / 외부 정지로 끝나면 남은 값이 그대로 유지됨 (다음 Upload 시 0 으로 초기화)
+    is_running:     bool;
+        // 현재 이 모드(Trajectory J)로 동작 중인지
+    traj_id:        uint;
+        // 현재(또는 마지막으로) 재생한 궤적의 traj_id (Upload 시 지정한 값)
+        // ex_result 가 어느 궤적의 결과인지 구분할 때 사용
+    ex_result:      int;
+        // 실행 결과 (다른 모션이 실행되어도 덮어써지지 않고 유지)
+        // -1 : 실행 이력 없음
+        //  0 : 정상 종료 (버퍼 재생 완료 후 timeout 경과)
+        //  1 : IK 에러로 종료 (Trajectory J 에서는 발생하지 않음)
+        //  2 : 궤적 에러로 종료 (replace 시점 경과 등 RT 내부 검증 실패)
+        //  3 : 입력 에러로 종료 (현재 Trajectory 에서는 사용하지 않음, 입력 오류는 call 응답으로 거부)
+        // 98 : 외부 정지 (Stop / Halt 등으로 중단)
+        // 99 : 실행 중
+        // 스트리밍 클라이언트는 traj_time 이 멈췄을 때 is_running / ex_result 로
+        // 정상 대기(버퍼 소진)인지 종료인지 판단할 것
+}
+
+// "call_traj_j_combined"
+// call_traj_j + call_traj_j_state 복합 기능 : 지령을 보내고 그 직후의 상태를 응답으로 받음
+// 요청 : Request_Traj_J (call_traj_j 와 동일한 형식, 규칙도 동일)
+//   - points 가 비어 있으면 지령 없이 상태만 응답 (return_value = 0) → call_traj_j_state 대용
+//   - 지령이 거부되어도 state 는 항상 채워서 응답
+// 스트리밍 클라이언트는 이 서비스 하나로 "점 전송 + 다음 전송 시점 판단(state.traj_time)" 을 같이 처리 가능
+table Response_Traj_J_Combined {
+    timestamp_usec_mono:    ulong;
+        // 응답 시각 (Response_Functions 와 동일)
+    return_value:           int;
+        // 지령 처리 결과 MSG 코드 (call_traj_j 의 return_value 와 동일)
+    state:                  Response_Traj_J_State;
+        // 지령 처리 직후의 상태 (각 필드 의미는 Response_Traj_J_State 참고)
+        // Upload 성공 직후에는 is_running = true, ex_result = 99, traj_time = -start_delay 근처
+}
+
+//---------------------------------------------------------------
+// Trajectory L (직교 공간 궤적 버퍼 재생, Trajectory J 의 Cartesian 버전)
+//---------------------------------------------------------------
+// 궤적 점 하나 (TCP, 단위: sec, mm, deg)
+// 배열 길이는 NO_OF_CARTE (7축: 7, 6축: 6) 와 같아야 함
+table TrajPoint_L {
+    t:              float;
+        // time_from_start [sec] (TrajPoint_J 와 동일)
+    x_pos:          [float];
+        // [x, y, z, rx, ry, rz, (redundancy)]  mm / RPY deg / deg
+    x_vel:          [float];
+        // [vx, vy, vz, wx, wy, wz, (red_vel)]  mm/s / deg/s / deg/s
+        // w 는 tar_frame 기준 각속도 벡터 (RPY 의 미분 아님)
+        // polynomial 0, 1 일 때 필요 / 2 일 때 비워도 됨
+    x_acc:          [float];
+        // [ax, ay, az, dwx, dwy, dwz, (red_acc)]  mm/s^2 / deg/s^2 / deg/s^2
+        // polynomial 1 일 때 필요 / 0, 2 일 때 비워도 됨
+}
+
+// "call_traj_l"
+// "pub_traj_l" : 같은 요청을 publish 로 보내는 버전 (응답 없음)
+//   - 실행 조건 / 입력 / 궤적 검사는 call_traj_l 와 동일하게 수행, 거부 시 rb_program 로그에만 출력
+//   - 결과는 call_traj_l_state 또는 call_traj_l_combined(빈 points) 로 확인할 것
+// 응답 : Response_Functions (return_value = MSG 코드)
+// que_mode / traj_id / polynomial / start_delay / replace_t / timeout / filter 는 Request_Traj_J 와 동일
+table Request_Traj_L {
+    que_mode:       int;
+        // 0 : Upload  / 1 : Append / 2 : Replace
+    traj_id:        uint;
+    polynomial:     int;
+        // 0 : 3rd order / 1 : 5th order / 2 : 1st order
+        // 자세는 점 사이 최단 회전으로 보간 → 연속된 두 점 사이 회전은 180deg 미만
+    start_delay:    float;
+    replace_t:      float;
+    tar_frame:      int;
+        // 궤적 전체에 적용 (위치/자세/속도/가속도 모두 변환)
+        // 0 : Global(Base) / 2 : User Frame (현재 선택된 것)
+        // 1 : Local 은 지원하지 않음
+    tar_unit:       int;
+        // 0 : mm, deg / 1 : inch, deg
+    points:         [TrajPoint_L];
+        // 한 번에 보낼 수 있는 미소비 구간 최대 4096 개
+        // 버퍼의 마지막 점은 x_vel (5차는 x_acc 도) 을 0 으로 보낼 것 (Request_Traj_J 와 동일)
+    timeout:        float;
+        // [sec] 버퍼를 모두 재생한 뒤 이 시간 동안 새 점이 없으면 모션 종료
+    filter:         float;
+}
+
+// "call_traj_l_state"
+table Request_Traj_L_State {
+}
+table Response_Traj_L_State {
+    traj_time:      float;
+        // [sec] 현재 궤적 시각 (시작 지연 중에는 음수, 버퍼 소진 시 정지)
+        // IK 감속(특이점/관절 리밋 근처) 시 실제 시간보다 느리게 진행
+    remain_count:   int;
+        // RT 가 아직 소비하지 않은 구간 수
+        // 에러 / 외부 정지로 끝나면 남은 값이 그대로 유지됨 (다음 Upload 시 0 으로 초기화)
+    is_running:     bool;
+        // 현재 이 모드(Trajectory L)로 동작 중인지
+    traj_id:        uint;
+        // 현재(또는 마지막으로) 재생한 궤적의 traj_id (Upload 시 지정한 값)
+        // ex_result 가 어느 궤적의 결과인지 구분할 때 사용
+    ex_result:      int;
+        // 실행 결과 (다른 모션이 실행되어도 덮어써지지 않고 유지)
+        // -1 : 실행 이력 없음
+        //  0 : 정상 종료 (버퍼 재생 완료 후 timeout 경과)
+        //  1 : IK 에러로 종료 (특이점 / 도달 불가 자세 등)
+        //  2 : 궤적 에러로 종료 (replace 시점 경과 등 RT 내부 검증 실패)
+        //  3 : 입력 에러로 종료 (현재 Trajectory 에서는 사용하지 않음, 입력 오류는 call 응답으로 거부)
+        // 98 : 외부 정지 (Stop / Halt 등으로 중단)
+        // 99 : 실행 중
+        // 스트리밍 클라이언트는 traj_time 이 멈췄을 때 is_running / ex_result 로
+        // 정상 대기(버퍼 소진)인지 종료인지 판단할 것
+}
+
+// "call_traj_l_combined"
+// call_traj_l + call_traj_l_state 복합 기능 : 지령을 보내고 그 직후의 상태를 응답으로 받음
+// 요청 : Request_Traj_L (call_traj_l 와 동일한 형식, 규칙도 동일)
+//   - points 가 비어 있으면 지령 없이 상태만 응답 (return_value = 0) → call_traj_l_state 대용
+//   - 지령이 거부되어도 state 는 항상 채워서 응답
+// 스트리밍 클라이언트는 이 서비스 하나로 "점 전송 + 다음 전송 시점 판단(state.traj_time)" 을 같이 처리 가능
+table Response_Traj_L_Combined {
+    timestamp_usec_mono:    ulong;
+        // 응답 시각 (Response_Functions 와 동일)
+    return_value:           int;
+        // 지령 처리 결과 MSG 코드 (call_traj_l 의 return_value 와 동일)
+    state:                  Response_Traj_L_State;
+        // 지령 처리 직후의 상태 (각 필드 의미는 Response_Traj_L_State 참고)
+        // Upload 성공 직후에는 is_running = true, ex_result = 99, traj_time = -start_delay 근처
+}
+
+//---------------------------------------------------------------
+// Trajectory T (토크 궤적 버퍼 재생, Trajectory J 의 토크 버전)
+//---------------------------------------------------------------
+// Servo T 의 토크 적용 경로를 그대로 쓰되, 시각이 붙은 사용자 토크 프로파일을 버퍼 재생
+//   - 모션 idle 상태에서만 Upload 가능 (Servo T 와 동일)
+//   - Online T 실행 중이면 거부, Servo T 실행 중이면 그 지령값에서 이어서 시작 (아니면 0 Nm 에서 시작)
+//   - 버퍼를 다 재생하면 마지막 토크 유지 → timeout 경과 시 위치 제어로 복귀
+//   - Halt / 에러 시 사용자 토크 즉시 해제 후 위치 제어로 복귀
+//   - que_mode / traj_id / polynomial / start_delay / replace_t / t 규칙은 Request_Traj_J 와 동일
+// 궤적 점 하나 (단위: sec, Nm, Nm/s, Nm/s^2), 배열 길이는 관절 수와 같아야 함
+table TrajPoint_T {
+    t:              float;
+        // time_from_start [sec] (TrajPoint_J 와 동일)
+    tq:             [float];
+        // [Nm] 사용자 토크, 모든 구간에서 각 축 |값| <= para_hwmax_torque_rept (변화율은 제한하지 않음)
+    tq_vel:         [float];
+        // [Nm/s] polynomial 0, 1 일 때 필요 / 2 일 때 비워도 됨
+    tq_acc:         [float];
+        // [Nm/s^2] polynomial 1 일 때 필요 / 0, 2 일 때 비워도 됨
+}
+
+// "call_traj_t"
+// "pub_traj_t" : 같은 요청을 publish 로 보내는 버전 (응답 없음, 검사는 동일, 거부 시 rb_program 로그에만 출력)
+// 응답 : Response_Functions (return_value = MSG 코드)
+table Request_Traj_T {
+    que_mode:       int;
+        // 0 : Upload / 1 : Append / 2 : Replace
+    traj_id:        uint;
+    polynomial:     int;
+        // 0 : 3rd order / 1 : 5th order / 2 : 1st order
+    start_delay:    float;
+        // [sec] Upload 때만 사용. 그 동안 시작 토크 유지
+    replace_t:      float;
+    option:         int;
+        // 토크 합성 방식 (Request_Servo_T 와 동일, Upload 때만 사용)
+        // 0 : Gravity + FF + User
+        // 1 : Gravity + User
+        // 2 : FF + User
+        // 3 : User
+    points:         [TrajPoint_T];
+        // 한 번에 보낼 수 있는 미소비 구간 최대 4096 개
+    timeout:        float;
+        // [sec] 0 ~ 10. 버퍼를 모두 재생한 뒤 이 시간 동안 새 점이 없으면 위치 제어로 복귀
+}
+
+// "call_traj_t_state"
+table Request_Traj_T_State {
+}
+table Response_Traj_T_State {
+    traj_time:      float;
+        // [sec] 현재 궤적 시각 (시작 지연 중에는 음수, 버퍼 소진 시 정지)
+    remain_count:   int;
+        // RT 가 아직 소비하지 않은 구간 수
+        // 에러 / 외부 정지로 끝나면 남은 값이 그대로 유지됨 (다음 Upload 시 0 으로 초기화)
+    is_running:     bool;
+        // 현재 Traj T 로 토크 제어 중인지
+    traj_id:        uint;
+        // 현재(또는 마지막으로) 재생한 궤적의 traj_id (Upload 시 지정한 값)
+    ex_result:      int;
+        // 실행 결과 (Servo T / Online T 가 실행되어도 덮어써지지 않고 유지)
+        // -1 : 실행 이력 없음
+        //  0 : 정상 종료 (버퍼 재생 완료 후 timeout 경과 → 위치 제어 복귀)
+        //  2 : 궤적 에러로 종료 (replace 시점 경과 등 RT 내부 검증 실패)
+        // 98 : 외부 정지 (Halt)
+        // 99 : 실행 중
+}
+
+// "call_traj_t_combined"
+// call_traj_t + call_traj_t_state 복합 기능 (Response_Traj_J_Combined 와 동일한 규칙)
+// 요청 : Request_Traj_T, points 가 비어 있으면 지령 없이 상태만 응답
+table Response_Traj_T_Combined {
+    timestamp_usec_mono:    ulong;
+    return_value:           int;
+        // 지령 처리 결과 MSG 코드 (call_traj_t 의 return_value 와 동일)
+    state:                  Response_Traj_T_State;
+        // 지령 처리 직후의 상태
 }
 
 //---------------------------------------------------------------
