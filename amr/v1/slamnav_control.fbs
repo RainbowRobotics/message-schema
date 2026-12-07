@@ -10,24 +10,6 @@ namespace SLAMNAV;
 
 /*
     category    :       Data Structure
-    usage       :       도킹 명령 파라미터 1개 (acs Param 과 같은 형태). 안 준 key 는 지도·config 값을 쓴다
-    field
-        - key           :       파라미터 이름 (아래 표)
-        - value         :       값 (항상 문자열)
-        - type          :       "string" | "number" | "boolean" | "json". "" = "string" (acs Param 과 같음). 숫자 key 는 "number"·"string" 모두 받음
-    모르는 key 는 무시 (log_warn). 같은 key 가 여럿이면 마지막 것. 값이 기대 type 으로 해석되지 않거나 범위 밖이면
-    reject BAD_CONTEXT:<key>. undock 은 type·rev_dist 만 쓰고 dock 은 rev_dist 를 쓰지 않는다 (형식 오류는 둘 다 거부).
-*/
-table DockingParam {
-    key: string;
-    value: string;
-    type: string;
-}
-
-
-
-/*
-    category    :       Data Structure
     usage       :       safety Flag Structure
     field
         - name          :       emo, obstacle, bumper, interlock, operationStop,
@@ -209,20 +191,22 @@ table ResponseSetDetectMode {
     response    :       Callback
     topic       :       {robotType}/control/dock
     usage       :       도킹 시작
+    field
+        - method        :       도킹 방식. "" 또는 "charge" = 충전 도킹(기존), "object" = 대상 도킹 (object_type 으로 종류 지정)
+        - object_type   :       method "object" 의 대상 종류. "shape" = 형상 도킹(라이다로 대상 형상 검출, 비접촉 정지)
+        - node_id       :       대상 도킹 출발 노드 id (형상: features 에 SHAPE_MARKER). "" = 현재 위치의 노드 자동 선택.
+                                출발 노드 근처(±0.3 m, 30°)에서 호출. "charge" 는 무시
+        - result        :       accept | reject
+        - message       :       reject 사유 코드 (예: UNKNOWN_METHOD, UNKNOWN_OBJECT_TYPE, NO_SHAPE_NODE_HERE, NOT_AT_START,
+                                LOC_NOT_GOOD, DRIVE_ACTIVE)
     note        :       형상 도킹 운영 경로는 move/goal — SHAPE_MARKER 노드에 도착하면 자동 시작 (slamnav_move.fbs).
                         결과는 resultDock (method "object", object_type "shape")
-    field
-        - id            :       요청 id
-        - context       :       도킹 파라미터 (DockingParam 배열). key type 필수, 나머지는 없으면 지도·config 값
-            - type      :       도킹 타입
-                "charge" / "shape" / "marker" / "cart" (없으면 "charge")
-            - y_off         :       number. 도킹 횡 오프셋 [m], |y_off| <= 0.05
-            - dir           :       string. 도킹 진입 방향 front | back (shape 만)
-            - markers       :       json. 사용할 마커 id 배열 ["1","2"] (숫자도 받음). 쉼표 구분 "1,2" 도 받음 (type "json" 이면 배열만)
 */
 table RequestDock {
     id: string;
-    context: [DockingParam];
+    method: string;
+    object_type: string;
+    node_id: string;
 }
 table ResponseDock {
     id: string;
@@ -235,17 +219,17 @@ table ResponseDock {
     category    :       RPC
     response    :       Callback
     topic       :       {robotType}/control/undock
-    usage       :       도킹 해제. {id, context:[{key:"rev_dist", value:"0.3", type:"number"}]} — type 불필요, [] 가능
+    usage       :       도킹 해제
     field
-        - id            :       요청 id
-        - context       :       선택 파라미터 (DockingParam 배열)
-            - distance  :       언도킹 거리
-        - result        :       accept | reject
-        - message       :       reject 사유 코드
+        - method        :       "" = 현재 정박 상태로 자동 판단 (대상 도킹 정박·대상 앞이면 object, 아니면 charge),
+                                "charge" | "object" = 명시
+        - object_type   :       method "object" 의 대상 종류. "" = 정박 중인 대상, "shape" = 형상 도킹 해제
+                                (진입 반대 방향 후퇴, 거리 config SHAPE_DOCK_UNDOCK_OFFSET, 음수 = 로봇 전장. 도킹 상태가 없어도 수락)
 */
 table RequestUndock {
     id: string;
-    context: [DockingParam];
+    method: string;
+    object_type: string;
 }
 table ResponseUndock {
     id: string;
@@ -260,12 +244,14 @@ table ResponseUndock {
     topic       :       {robotType}/control/dockStop
     usage       :       도킹 정지
     field
-        - id            :       요청 id
-        - result        :       accept | reject
-        - message       :       reject 사유 코드
+        - method        :       "" = 진행 중인 도킹·후퇴 정지 (방식 무관), "charge" | "object" = 그 방식만
+        - object_type   :       method "object" 일 때 "" = 모든 대상, "shape" = 형상 도킹만.
+                                대상 도킹 취소 결과는 resultDock (method "object", result cancel)
 */
 table RequestDockStop {
     id: string;
+    method: string;
+    object_type: string;
 }
 table ResponseDockStop {
     id: string;
@@ -531,22 +517,30 @@ table ResponseSetCrossing {
     field
         - command       :       control Callback 명령 (string)
             - "dock"  "undock"  "dockStop"
-        - context       :       선택 파라미터 (DockingParam 배열)
-            - station_learned : (기본값 false)
-            - type: 도킹 타입
-                "charge" / "shape" / "marker" / "cart" (없으면 "charge")
-            - distance: 언도킹 거리
-            - err_x: 도킹 오차, 접근축 [m] (음수 = 덜 들어감)
-            - err_y: 도킹 오차, 횡 [m]
-            - err_yaw_deg: 도킹 오차, 각도 [deg]
+        - method        :       "charge" | "object" (빈 값 = charge, 구버전 호환)
+        - object_type   :       method "object" 의 대상 종류 ("shape")
+        - switch        :       true(on) / false(off)
         - result        :       이동 결과
-            "<success|fail|start|cancel>"
-        - message       :       fail·cancel 사유 "CODE:detail" (예: NO_DETECTION:DETECT 시간 초과, CANCELLED:halt)
+            - success       :       동작 성공.
+            - fail          :       동작 실패.
+            - start         :       동작 시작.
+            - cancel        :       동작 중, 새로운 명령에 의해 기존 동작 취소.
+        - 대상 도킹 전용 (세션 종료 시 1회, move/goal 자동 시작 세션은 id "")
+            - reason        :       fail·cancel 사유 "CODE:detail" (예: NO_DETECTION:DETECT 시간 초과, CANCELLED:halt)
+            - err_x         :       최종 추정 오차, 접근축 [m] (음수 = 덜 들어감)
+            - err_y         :       최종 추정 오차, 횡 [m]
+            - err_yaw_deg   :       최종 추정 오차, 각도 [deg]
 */
 table ResultControlDock {
     id: string;
     command: string;
     result: string;
     message: string;
-    context: [DockingParam];
+    station_learned: bool = false;
+    method: string;
+    object_type: string;
+    reason: string;
+    err_x: double;
+    err_y: double;
+    err_yaw_deg: double;
 }
