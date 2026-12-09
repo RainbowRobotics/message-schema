@@ -254,6 +254,14 @@ table Request_Set_JacobSpeedMode {
       // 1 : De-active
 }
 
+// "set_ik_damping_mode"
+table Request_Set_IKdampingMode {
+  mode:         int;
+    // Mode (드랍다운)
+      // 0 : System Default (기본값)
+      // 1 : Activate
+}
+
 // "set_self_vibration_mode"
 table Request_Set_SelfVibrationMode{
   mode:         int;
