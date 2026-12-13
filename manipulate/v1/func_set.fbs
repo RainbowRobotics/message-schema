@@ -62,6 +62,52 @@ table Request_Set_Joint_Impedance {
     // 0~1사이 값 N개
 }
 
+// "set_cartesian_impedance"
+table Request_Set_Cartesian_Impedance {
+  onoff:        int;
+    // Mode (드랍다운)
+      // 0 : Off
+      // 1 : On  (이미 On 상태에서 다시 1 → 파라미터 변경으로 처리, 게인/힘 LPF · 좌표계 변경은 내부 ramp)
+      // 2 : 파라미터 변경만 (On 상태에서만, Off 상태면 거부)
+    // On 진입은 정지(Idle) 상태에서만 가능
+    // Halt(정지 명령) 시에는 아래 program_exit_option 과 무관하게 항상 해제
+  // ----------------------------------------
+  // Control Gain
+  // ----------------------------------------
+  control_frame: int;
+    // Frame (드랍다운)
+      // 0 : Global (Base)
+      // 1 : Local (TCP)
+      // 2 : User frame (현재 선택된 user frame, 명령 수신 시점 값)
+  stiffness:    [float];
+    // Stiffness : 슬라이드 바 (0~100 %) 6개 [x y z rx ry rz] ----> 기본값 50%
+    // 전송 값은 0~1 (UI 에서 100 으로 나눠서 전송), 1 초과는 1 로 제한
+  damping:      [float];
+    // Damping : 슬라이드 바 (0~100 %) 6개 [x y z rx ry rz] ----> 기본값 50%
+    // 전송 값은 0~1 (UI 에서 100 으로 나눠서 전송), 1 초과는 1 로 제한
+  // ----------------------------------------
+  // Additional Force
+  // ----------------------------------------
+  force_frame: int;
+    // Frame (드랍다운)
+      // 0 : Global (Base)
+      // 1 : Local (TCP)
+      // 2 : User frame (현재 선택된 user frame, 명령 수신 시점 값)
+  force_value: [float];
+    // Fx, Fy, Fz [N], Mx, My, Mz [Nm] 6개 (입력란)  ---->기본값 0
+  // ----------------------------------------
+  // Options
+  // ----------------------------------------
+  safety_limit_position: float = 300;
+    // Position Deviation (입력란) (mm) ----> 기본값 300, 지령-실제 위치 오차가 넘으면 해제 (0 이하 거부)
+  safety_limit_orientation: float = 45;
+    // Orientation Deviation (입력란) (deg) ----> 기본값 45, 지령-실제 자세 오차가 넘으면 해제 (0 이하 거부)
+  program_exit_option: int;
+    // Program Exit Option (드랍다운)
+      // 0 : Terminate Impedance  (프로그램 종료(call_program_after) 시 임피던스 해제)
+      // 1 : Keep                 (프로그램 종료 후에도 유지)
+}
+
 // "set_freedrive"
 table Request_Set_Free_Drive {
   onoff:        int;
