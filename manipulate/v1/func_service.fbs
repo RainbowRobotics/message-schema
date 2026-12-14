@@ -478,6 +478,11 @@ table Request_EXTFT_Software_Nulling {
       // 0 : Return to Original value
       // 1 : Start Software Nulling 
 }
+// "set_extft_system_nulling"
+// FT Sensor Manufacturer Nulling
+table Request_EXTFT_System_Nulling {
+    mode: int;
+}
 //---------------------------------------------------------------
 // Motion Macro
 //---------------------------------------------------------------
