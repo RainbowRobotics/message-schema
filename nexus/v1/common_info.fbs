@@ -1,8 +1,19 @@
 namespace info;
 
+// 로봇을 구성하는 컴포넌트. 컴포넌트도 로봇 모델이다 (예: RBY2-P 의 C500880).
+table RobotComponent {
+    model: string;
+    alias: string;
+    category: string;
+    battery_component: string;
+}
+
 table RobotInfo {
     serial_number: string;
     model: string;
     name: string;
     alias: string;
+    components: [RobotComponent];
+    category: string;
+    battery_component: string;
 }
