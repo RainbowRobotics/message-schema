@@ -154,3 +154,13 @@ table Request_Pop_GravityVector {
     // 0 : Measured
     // 1 : Setted
 }
+
+// "call_opmode_selection"
+table Request_OpMode_Selection {
+  mode_option: int;
+    // 0 : Auto 
+    // 1 : Manual
+}
+// "call_opmode_toggle"
+table Request_OpMode_Toggle {
+}

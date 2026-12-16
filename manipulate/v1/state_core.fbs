@@ -119,6 +119,7 @@ table State_Core {
   safety_raw_data_b1:    int;        //<----added at 260919
 
   realtime_feedback:      int;      //<----added at 260919
+  operation_mode_chunk:   int;      //<----added at 261216
 }
 
 root_type State_Core;
