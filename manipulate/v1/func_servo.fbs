@@ -146,6 +146,12 @@ table Request_Pop_CANMessageCheck {
     // 0 : Control Box
     // 1 : Control Box + Robot
 }
+
+// "call_buzzer"
+table Request_Buzzer {
+  time_sec: float;
+}
+
 //------------------------------------------------------
 
 // "pop_gravity_vector"
