@@ -1,0 +1,128 @@
+namespace ABU;
+
+/*
+    abu-update-agent 전용 업데이트 인터페이스 (Muscat deploy 인터페이스와 별개, 같은 설치 코어를 쓴다)
+
+    prefix      :       amr/{robot_model}  (slamnav2 와 같음)
+    result      :       모든 응답의 result 는 success | error, message 는 사람이 읽는 설명
+
+    keys
+        {prefix}/update/getInfo     RPC        설치 버전·패키지·롤백 가능 버전·이력
+        {prefix}/update/upload      RPC        번들 zip 조각 전송 (offset 기준, 순서 무관, 동시 여러 개 가능)
+        {prefix}/update/install     RPC        받은 번들 설치 시작. 바로 응답하고 진행은 status 로
+        {prefix}/update/cancel      RPC        받는 중인 세션 취소 (설치 시작 후에는 거절)
+        {prefix}/update/rollback    RPC        직전 번들로 되돌리기 시작. 진행은 status 로
+        {prefix}/update/getLog      RPC        현재·마지막 업데이트 로그
+        {prefix}/update/status      Publish    2Hz + 상태 바뀔 때마다
+*/
+
+enum UpdateState: byte {
+    IDLE = 0,
+    RECEIVING = 1,
+    VERIFYING = 2,
+    INSTALLING = 3,
+    CHECKING = 4,
+    ROLLING_BACK = 5,
+    COMPLETED = 6,
+    FAILED = 7,
+}
+
+table UpdatePackage {
+    name: string;
+    version: string;
+}
+
+table UpdateHistoryEntry {
+    version: string;
+    previous_version: string;
+    // COMPLETED | FAILED (FAILED 면 rolled_back 으로 복구 여부)
+    state: UpdateState;
+    rolled_back: bool;
+    message: string;
+    started_at_ms: long;
+    duration_ms: long;
+}
+
+table UpdateStatus {
+    state: UpdateState;
+    session_id: string;
+    version: string;
+    // 사람이 읽는 현재 단계 (예: "installing abu-system-agent 0.7.2")
+    step: string;
+    // 0~100. RECEIVING 은 받은 바이트, 그 뒤는 단계 진행률
+    progress: int;
+    received_size: ulong;
+    total_size: ulong;
+    message: string;
+    started_at_ms: long;
+}
+
+table Request_Update_GetInfo {}
+
+table Response_Update_GetInfo {
+    bundle_version: string;
+    // 롤백하면 돌아갈 버전. 없으면 빈 값
+    previous_version: string;
+    packages: [UpdatePackage];
+    // 최근 순
+    history: [UpdateHistoryEntry];
+    status: UpdateStatus;
+    result: string;
+    message: string;
+}
+
+table Request_Update_Upload {
+    // 첫 조각에서 새로 만든다. 다른 세션이 받는 중이면 error
+    session_id: string;
+    offset: ulong;
+    total_size: ulong;
+    data: [ubyte];
+}
+
+table Response_Update_Upload {
+    session_id: string;
+    // 지금까지 받은 바이트 합
+    received_size: ulong;
+    result: string;
+    message: string;
+}
+
+table Request_Update_Install {
+    session_id: string;
+    // 번들 zip 전체 sha256 (hex). 다르면 설치하지 않는다
+    sha256: string;
+}
+
+table Response_Update_Install {
+    version: string;
+    result: string;
+    message: string;
+}
+
+table Request_Update_Cancel {
+    session_id: string;
+}
+
+table Response_Update_Cancel {
+    result: string;
+    message: string;
+}
+
+table Request_Update_Rollback {}
+
+table Response_Update_Rollback {
+    version: string;
+    result: string;
+    message: string;
+}
+
+table Request_Update_GetLog {
+    // 0 이면 200
+    lines: int;
+}
+
+table Response_Update_GetLog {
+    lines: [string];
+    result: string;
+    message: string;
+}
