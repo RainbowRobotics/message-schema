@@ -16,6 +16,9 @@ table Response_CallConfigSafety {
     list_name:          [string];
     list_addr:          [int];
     list_value:         [int];
+
+    // Safety Signature
+    signature:          string;
 }
 
 // "save_safety_parameter"
