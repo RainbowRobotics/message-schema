@@ -41,3 +41,44 @@ table Request_OriginCalib_Reflect{
   password: int;
     // Password (입력란)
 }
+
+// ------------------------------------------------
+// DB 관련
+// ------------------------------------------------
+// "call_db_data_preview"
+// DB의 모든 행을 조회 (없는 항목을 만들지 않음)
+table Request_DB_Data_Preview {
+  category: int;
+    // 0 : RB_CORE.db
+    // 1 : RB_USER.db
+}
+table DB_Item {
+  name: string;         // 행 이름 (키)
+  type: int;
+    // 0 : int    (value_i 유효)
+    // 1 : float  (value_f 유효)
+    // 2 : string (value_s 유효)
+    // -1 : 비정상 (값 컬럼이 모두 비었거나 2개 이상 채워짐)
+  value_i: int;
+  value_f: double;
+  value_s: string;
+}
+table Response_DB_Data_Preview {
+  result: int;          // MSG_OK(0) 또는 에러 코드
+  items: [DB_Item];
+}
+
+// "call_db_data_change"  → Response_Functions
+// 기존 행의 값만 변경 (행 신규 생성 없음, 재부팅 후 반영)
+table Request_DB_Data_Change {
+  category: int;
+    // 0 : RB_CORE.db
+    // 1 : RB_USER.db
+  name: string;         // 행 이름 (키)
+  type: int;
+    // 0 : int / 1 : float / 2 : string
+    // 확인용: 실제 행 타입과 다르면 거부
+  value_i: int;         // type 0 일 때 사용
+  value_f: double;      // type 1 일 때 사용
+  value_s: string;      // type 2 일 때 사용
+}
