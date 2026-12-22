@@ -122,4 +122,13 @@ table State_Core {
   operation_mode_chunk:   int;      //<----added at 261216
 }
 
+// 토픽 "<model>/custom_pub" : call_custom_pub_data 로 설정한 사용자 정의 송출 데이터
+// values 의 레이아웃은 Response_Custom_Pub_Data.items 참고 (layout_id 가 바뀌면 get_custom_pub_data 로 재조회)
+table State_Custom_Pub {   //<----added at 261222
+  layout_id:              uint;
+  seq:                    ulong;    // 레이아웃별 송출 카운터 (새 레이아웃에서 0부터)
+  timestamp_usec_mono:    ulong;    // 송출 스레드가 값을 읽은 시각
+  values:                 [float];  // 최대 256
+}
+
 root_type State_Core;

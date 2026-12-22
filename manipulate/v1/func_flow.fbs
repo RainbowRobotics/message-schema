@@ -42,6 +42,37 @@ table Request_CoredataPubFrequency {
   frequency_hz: float;
 }
 
+// "call_custom_pub_data"  (토픽: "<model>/custom_pub", 메시지: State_Custom_Pub)
+//  - frequency_hz <= 0 (또는 NaN) : 송출 정지 (names 무시), result = MSG_OK
+//  - 0 < frequency_hz < 0.1 → 0.1,  frequency_hz > 500 → 500 으로 clamp
+//  - names : Get_System_Data 에 정의된 이름. 없는 이름/문자열 타입은 건너뜀(rejected), 중복 허용
+//  - 유효 항목 0개 → 정지 + MSG_NO_MATCHING_NAMES
+//  - 유효 항목 float 합계 > 256 → 정지 + MSG_DESIRED_MESSAGE_IS_TOO_LONG (전체 거부)
+//  - 런타임 전용 (재부팅 시 사라짐), 전역 1개 (나중 호출이 덮어씀)
+table Request_Custom_Pub_Data {
+  frequency_hz: float;
+  names:        [string];
+}
+
+// "get_custom_pub_data" : 현재 송출 중인 레이아웃 조회
+table Request_Get_Custom_Pub_Data {
+}
+
+table Custom_Pub_Item {
+  name:   string;
+  offset: ushort;   // State_Custom_Pub.values 내 시작 위치
+  length: ubyte;    // number = 1, array = n
+}
+
+// "call_custom_pub_data" / "get_custom_pub_data" 공통 응답
+table Response_Custom_Pub_Data {
+  result:       int;                // MSG_OK / MSG_NO_MATCHING_NAMES / MSG_DESIRED_MESSAGE_IS_TOO_LONG
+  layout_id:    uint;               // 0 = 정지 상태
+  frequency_hz: float;              // 실제 적용된 값 (정지 시 0)
+  items:        [Custom_Pub_Item];  // 채택된 항목과 레이아웃 (에러/정지 시 비어 있음)
+  rejected:     [string];           // 건너뛴 이름
+}
+
 // "call_shared_memory_follow"
 table Request_SharedMemory_Follow {
   onoff: int;
