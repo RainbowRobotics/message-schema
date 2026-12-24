@@ -135,3 +135,34 @@ table Response_Data_Log_Get_Unit{
 table Response_Data_Log_Get{
     datas: [Response_Data_Log_Get_Unit];
 }
+//--------------------------------------------------------------
+// "call_calc_ik"
+table Request_Calc_Inverse_Kinematics {
+    point:  [float];
+        //X,Y,Z,Rx,Ry,Rz,AA in mm&deg uint
+}
+
+table Response_Calc_Inverse_Kinematics {
+    result:  int;
+        // 0 : Success
+        // 1 : Fail (Unreachable / IK Fail)
+    joint_angles:  [float];
+        // Joint angles is deg unit
+}
+
+// "call_is_valid_point"
+table Request_IsValid_Point {
+    point:  [float];
+        //X,Y,Z,Rx,Ry,Rz,AA in mm&deg uint
+}
+table Response_IsValid_Point {
+    valid:  bool;
+}
+// "call_is_valid_joint"
+table Request_IsValid_Joint {
+    joint_angles:  [float];
+        // Joint angles is deg unit
+}
+table Response_IsValid_Joint {
+    valid:  bool;
+}
