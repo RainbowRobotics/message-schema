@@ -8,6 +8,12 @@ table Request_Call_Reboot_PC{
   password: int;
 }
 
+// "pop_box_pc_infos"
+//   제어 박스 PC 정보(OS/CPU/RAM/보드/온도/저장장치/NIC)를 요약해 팝업으로 띄움
+//   (약 0.5초 측정 후 비동기로 팝업. 응답은 바로 MSG_OK)
+table Request_Pop_Box_PC_Infos {
+}
+
 // "save_robot_code"
 table Request_Save_Robot_Code {
   code: int;
