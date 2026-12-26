@@ -39,7 +39,8 @@ struct MovePose {
         - goal_name     :       목표 노드 이름
         - method        :       이동 방법 ( "pp" / "hpp" )
         - preset        :       프리셋 번호 (햔재 preset_0 만 사용 중.)
-    note        :       goal 이 SHAPE_MARKER 노드면 도착 후 형상 도킹 자동 시작, ResultMove 는 도킹이 끝난 뒤 1회
+    note        :       SHAPE_MARKER 노드도 일반 도착 (형상 도킹은 control/dock 으로 시작).
+                        형상 도킹 정박·대상 앞에서 받으면 먼저 직진 후퇴한 뒤 이동한다
 */
 table RequestMoveGoal {
     id: string;
@@ -141,6 +142,8 @@ table ResponseMoveResume {
     field
         - target        :       이동 거리
         - speed         :       이동 속도
+    note        :       형상 도킹 실행 중이면 result "reject", message "shape dock running".
+                        형상 도킹 정박·대상 앞이면 "shape docked" — control/undock 으로 후퇴한 뒤 다시
 */
 table RequestMoveXLinear {
     id: string;
@@ -164,6 +167,8 @@ table ResponseMoveXLinear {
     field
         - target        :       이동 거리
         - speed         :       이동 속도
+    note        :       형상 도킹 실행 중이면 result "reject", message "shape dock running".
+                        형상 도킹 정박·대상 앞이면 "shape docked" — control/undock 으로 후퇴한 뒤 다시
 */
 table RequestMoveYLinear {
     id: string;
@@ -213,6 +218,8 @@ table ResponseMoveCircular {
     field
         - target        :       회전 각도
         - speed         :       회전 속도
+    note        :       형상 도킹 실행 중이면 result "reject", message "shape dock running".
+                        형상 도킹 정박·대상 앞이면 "shape docked" — control/undock 으로 후퇴한 뒤 다시
 */
 table RequestMoveRotate {
     id: string;
@@ -278,13 +285,12 @@ table MoveJog {
             - fail          :       동작 실패.
             - start         :       동작 시작.
             - cancel        :       동작 중, 새로운 명령에 의해 기존 동작 취소.
-        - message       :       부가 정보. SHAPE_MARKER goal 은
-            - "shape_dock_complete err=(<x>mm,<y>mm,<yaw>deg)"  ( success )
-            - "shape_dock_fail:<사유>" / "shape_dock_start_refused:<사유>"  ( fail )
-            - "shape_dock_cancel:<사유>"  ( cancel )
-          형상 도킹 중 들어온 move/goal (모든 goal):
+        - message       :       부가 정보.
+          형상 도킹 중 들어온 move/goal:
             - "shape_dock_running"  ( fail, 접근·검출만 실행 중 — control/dockStop 후 다시 )
             - "shape_undock_refused:<사유>"  ( fail, 정박·대상 앞에서 이동 전 후퇴 거부 )
+          거부된 xLinear·yLinear·rotate:
+            - "key_switch_manual" / "wired_charging"  ( fail )
 */
 table ResultMove {
     id: string;

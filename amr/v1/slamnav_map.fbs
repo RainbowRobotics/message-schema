@@ -160,14 +160,19 @@ table Link {
         - pose          :       노드 위치 ( x, y, z, rx, ry, rz ) — 각도 단위: degree
         - size          :       노드 크기 ( x, y, z )
         - type          :       노드 타입 ( "ROUTE" / "GOAL" / "ALIGN" )
-        - features      :       동작 속성 ( "INIT" / "CHARGING" / "AUTO_DOOR" / "ARUCO" / "APRIL" / "V_MARKER" / "TAPE" / "SHAPE_MARKER" )
+        - features      :       동작 속성 ( "INIT" / "CHARGING" / "AUTO_DOOR" / "ARUCO" / "APRIL" / "V_MARKER" / "TAPE" / "PRECISION" / "SHAPE_MARKER" )
         - safety_field  :       회전 시 라이다 안전 필드 id ( -1 = 미지정, config SAFETY_FIELD_SELECT 룰 → SAFETY_FIELD_DEFAULT 순 fallback )
-    context
-        - SHAPE_MARKER  :       "shape=<형상>;x_off=<m>;y_off=<m>" — 형상 도킹 출발 노드 (type GOAL, 대상 정면 0.7~1.2 m, 대상을 향함)
+    context     :       feature 별 속성 문자열. 비어 있어도 된다. 형식은 feature 마다 다르다
+                        - SHAPE_MARKER : JSON {"SHAPE_MARKER": {"shape": "central_supply", "x_off": -0.05, "y_off": 0}}
+                        - PRECISION    : marker/setPrecisionNode 가 "marker=<id>;kind=<ARUCO|APRIL>;..." 로 기록 (slamnav_sensor.fbs)
+        - SHAPE_MARKER  :       형상 도킹 출발 노드 (type GOAL, 대상 정면 0.7~1.2 m, 대상을 향함). 모든 키 선택 — 없으면 기본값
+                                JSON 이 깨졌거나 SHAPE_MARKER 값이 객체가 아니면 형상 도킹 시작 거부 (BAD_CONTEXT)
             - shape         :   형상 이름 [A-Za-z0-9_-] → config/dock_obj_shape/shape_<형상>.json
-            - x_off         :   정지 간격 [m], -0.5 ~ -0.01 (최소 10 mm, 0 = 맞닿음 금지, -0.05 = 50 mm 앞)
-            - y_off         :   횡 오프셋 [m], -0.3 ~ 0.3 (+ = 진입 방향 왼쪽)
-            - dir           :   선택. 진입 방향은 로봇 config SHAPE_DOCK_DIRECTION — 적으면 같아야 함
+                                기본값: 형상 폴더에 shape_*.json 이 하나뿐이면 그 형상, 없거나 여럿이면 거부 (MISSING_SHAPE)
+            - x_off         :   정지 간격 [m], -0.5 ~ -0.01 (최소 10 mm, 0 = 맞닿음 금지, -0.05 = 50 mm 앞). 기본값 -0.05
+            - y_off         :   횡 오프셋 [m], -0.3 ~ 0.3 (+ = 진입 방향 왼쪽). 기본값 0
+            - dir           :   진입 방향은 로봇 config SHAPE_DOCK_DIRECTION — 적으면 같아야 함
+                        이행 기간: 기존 "shape=<형상>;x_off=<m>;y_off=<m>" 문자열도 받는다
 */
 table Node {
     context: string;
