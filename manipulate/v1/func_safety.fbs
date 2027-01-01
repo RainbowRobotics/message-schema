@@ -34,6 +34,78 @@ table Request_Safety_State_Idle {
         // 1 : reset state + flag
 }
 
+// "call_config_desginated_safety_input"
+table Request_CallConfigDesignatedSafetyInput{
+}
+table Response_CallConfigDesignatedSafetyInput{
+    function_num: [int];
+        // 13개의 배열이 return 됨. 
+            // 0 : N/A;
+            // 1 : SF01 EMS
+            // 2 : SF02 NMS
+            // 3 : SF03 PRS 
+            // 4 : SF04 SDL 
+            // 5 : SF06 RST 
+            // 6 : SF07 SRS 
+            // 7 : SF08 EAF 
+            // 8 : SF10 RDS 
+            // 9 : SF11 MRS 
+            // 10 : SF12 MHS
+            // 11 : SF17 HGC 
+            // 12 : SF18 INT 
+            // 13 : SFXX PSTO
+            // 14 : SFXX PSS1
+            // 15 : SFXX PSS2
+    level_option: [int];
+        // 13개의 배열이 return 됨. 
+            // 0 : Normal Low 
+            // 1 : Normal High
+            // 2 : Rising Edge 
+            // 3 : Falling Edge
+}
+
+// "save_designated_safety_input"
+table Request_SaveDesignatedSafetyInput{
+    port_num:       int;
+        // Port Number
+            // 0 : Port A/B 
+            // 1 : Port C/D 
+            // 2 : Port E/F 
+            // 3 : Port G/H 
+            // 4 : Port I/J
+            // 5 : Port 0/1
+            // 6 : Port 2/3 
+            // 7 : Port 4/5
+            // 8 : Port 6/7
+            // 9 : Port 8/9
+            // 10 : Port 10/11
+            // 11 : Port 12/13
+            // 12 : Port 14/15
+    function_num:   int;
+        // Function List
+            // 0 : N/A;
+            // 1 : SF01 EMS
+            // 2 : SF02 NMS
+            // 3 : SF03 PRS 
+            // 4 : SF04 SDL 
+            // 5 : SF06 RST 
+            // 6 : SF07 SRS 
+            // 7 : SF08 EAF 
+            // 8 : SF10 RDS 
+            // 9 : SF11 MRS 
+            // 10 : SF12 MHS
+            // 11 : SF17 HGC 
+            // 12 : SF18 INT 
+            // 13 : SFXX PSTO
+            // 14 : SFXX PSS1
+            // 15 : SFXX PSS2 
+    level_option:   int;
+        // Signal Level 
+            // 0 : Normal Low 
+            // 1 : Normal High
+            // 2 : Rising Edge 
+            // 3 : Falling Edge
+}
 // -----------------------------------------------------
 // PFL
 // -----------------------------------------------------
